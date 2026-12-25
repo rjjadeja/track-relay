@@ -1,3 +1,4 @@
+import { delay } from 'msw';
 import { http, HttpResponse } from 'msw/http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../test/server';
@@ -57,6 +58,22 @@ describe('AC-27.4 waking state', () => {
       }),
     );
     expect((await transport(new Request(URL_CONFIG))).status).toBe(200);
+  });
+
+  it('repeats a read when its answer got lost', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(300));
+    let calls = 0;
+    server.use(
+      health,
+      http.get(URL_CONFIG, async () => {
+        calls += 1;
+        if (calls === 1) await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    expect((await transport(new Request(URL_CONFIG))).status).toBe(200);
+    expect(calls).toBe(2);
   });
 
   it('never repeats a write by itself', async () => {
