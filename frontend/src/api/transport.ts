@@ -8,6 +8,9 @@ export const API_ORIGIN = (import.meta.env.VITE_API_URL ?? 'http://localhost:808
 );
 export const API_BASE = `${API_ORIGIN}/api/v1`;
 
+/** An answer can get lost on the way. Without a limit the request would wait for ever. */
+const ANSWER_LIMIT_MS = 30_000;
+
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
 function isJson(response: Response): boolean {
@@ -32,7 +35,8 @@ function canRepeat(request: Request): boolean {
 
 async function attempt(request: Request): Promise<Response | null> {
   try {
-    const response = await fetch(request);
+    const limit = AbortSignal.timeout(ANSWER_LIMIT_MS);
+    const response = await fetch(request, { signal: AbortSignal.any([request.signal, limit]) });
     return isServerAsleep(response) ? null : response;
   } catch (error) {
     if (request.signal.aborted) throw error;
