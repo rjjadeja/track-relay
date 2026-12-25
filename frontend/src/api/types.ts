@@ -1,0 +1,56 @@
+import type { components, operations } from './schema';
+
+type Schemas = components['schemas'];
+
+export type ApiKey = Schemas['ApiKey'];
+export type ApiKeyScope = Schemas['ApiKeyScope'];
+export type BatchResult = Schemas['BatchResult'];
+export type CanonicalStatus = Schemas['CanonicalStatus'];
+export type Carrier = Schemas['Carrier'];
+export type CarrierAccount = Schemas['CarrierAccount'];
+export type CarrierCandidate = Schemas['CarrierCandidate'];
+export type CarrierPerformance = Schemas['CarrierPerformance'];
+export type DeliveryError = Schemas['DeliveryError'];
+export type DeliveryStatus = Schemas['DeliveryStatus'];
+export type FailureCategory = Schemas['FailureCategory'];
+export type FieldError = Schemas['FieldError'];
+export type Insight = Schemas['Insight'];
+export type InsightType = Schemas['InsightType'];
+export type MappingSource = Schemas['MappingSource'];
+export type Page = Schemas['Page'];
+export type Problem = Schemas['Problem'];
+export type ProblemCode = Schemas['ProblemCode'];
+export type PublicConfig = Schemas['PublicConfig'];
+export type PublicTracking = Schemas['PublicTracking'];
+export type RawPayload = Schemas['RawPayload'];
+export type Role = Schemas['Role'];
+export type Scenario = Schemas['Scenario'];
+export type ScenarioInfo = Schemas['ScenarioInfo'];
+export type Session = Schemas['Session'];
+export type Shipment = Schemas['Shipment'];
+export type ShipmentCreate = Schemas['ShipmentCreate'];
+export type ShipmentDetail = Schemas['ShipmentDetail'];
+export type ShipmentInsight = Schemas['ShipmentInsight'];
+export type StatusMapping = Schemas['StatusMapping'];
+export type SuggestedAction = Schemas['SuggestedAction'];
+export type Summary = Schemas['Summary'];
+export type Tenant = Schemas['Tenant'];
+export type TestReceiver = Schemas['TestReceiver'];
+export type TestReceiverMessage = Schemas['TestReceiverMessage'];
+export type TestReceiverMode = Schemas['TestReceiverMode'];
+export type TrackingEvent = Schemas['TrackingEvent'];
+export type TrackingState = Schemas['TrackingState'];
+export type User = Schemas['User'];
+export type WebhookDelivery = Schemas['WebhookDelivery'];
+export type WebhookDeliveryDetail = Schemas['WebhookDeliveryDetail'];
+export type WebhookEndpoint = Schemas['WebhookEndpoint'];
+export type WebhookEndpointSecret = Schemas['WebhookEndpointSecret'];
+export type WebhookEventType = Schemas['WebhookEventType'];
+
+type QueryOf<Name extends keyof operations> = NonNullable<operations[Name]['parameters']['query']>;
+
+export type ShipmentQuery = QueryOf<'listShipments'>;
+export type MappingQuery = QueryOf<'listStatusMappings'>;
+export type DeliveryQuery = QueryOf<'listWebhookDeliveries'>;
+export type StuckQuery = QueryOf<'listStuckShipments'>;
+export type FailedDeliveryQuery = QueryOf<'listFailedDeliveries'>;
