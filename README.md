@@ -138,7 +138,7 @@ curl -X POST http://localhost:8082/api/v1/shipments \
 |---|---|
 | Backend unit | 224 |
 | Backend integration, on a real PostgreSQL | 135 |
-| Dashboard | 83 |
+| Dashboard | 84 |
 | Browser, whole application | 4 |
 
 All pass in GitHub Actions. Backend coverage is 99.1% of lines and 84.3% of branches.
