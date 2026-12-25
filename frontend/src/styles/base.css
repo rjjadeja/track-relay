@@ -1,0 +1,211 @@
+:root {
+  color-scheme: light;
+
+  --ground: #eef1f0;
+  --surface: #ffffff;
+  --surface-sunk: #f6f8f7;
+  --ink: #14211f;
+  --ink-soft: #52615e;
+  --line: #d4dcd9;
+  --line-soft: #e6ebe9;
+  --deep: #12302f;
+  --deep-line: #35564f;
+  --deep-ink: #dfe9e5;
+  --deep-soft: #9db5ae;
+  --signal: #f2b33d;
+  --link: #0f5e6b;
+  --focus: #0f7c8c;
+  --danger: #b3261e;
+  --alert-wash: #fbeceb;
+  --warn-wash: #fdf3e1;
+
+  /* Movement is one blue that deepens towards the door. Other hues mean a changed plan. */
+  --info: #93a5b1;
+  --picked: #6ea3d8;
+  --transit: #2e6fd0;
+  --out: #173f8a;
+  --delivered: #12764a;
+  --failed: #d98200;
+  --exception: #c8372d;
+  --returning: #8a3a94;
+  --returned: #5a2162;
+  --cancelled: #5c6468;
+  --unknown: #8d9995;
+
+  --sans: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --narrow: 'Barlow Semi Condensed', 'Barlow', 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', Consolas, monospace;
+}
+
+[data-status='INFO_RECEIVED'] {
+  --tone: var(--info);
+}
+[data-status='PICKED_UP'] {
+  --tone: var(--picked);
+}
+[data-status='IN_TRANSIT'] {
+  --tone: var(--transit);
+}
+[data-status='OUT_FOR_DELIVERY'] {
+  --tone: var(--out);
+}
+[data-status='DELIVERED'],
+[data-delivery='SUCCEEDED'],
+[data-tone='good'] {
+  --tone: var(--delivered);
+}
+[data-status='FAILED_ATTEMPT'],
+[data-delivery='RETRYING'],
+[data-tone='warn'] {
+  --tone: var(--failed);
+}
+[data-status='EXCEPTION'],
+[data-delivery='FAILED'],
+[data-tone='bad'] {
+  --tone: var(--exception);
+}
+[data-status='RTO_INITIATED'] {
+  --tone: var(--returning);
+}
+[data-status='RTO_DELIVERED'] {
+  --tone: var(--returned);
+}
+[data-status='CANCELLED'] {
+  --tone: var(--cancelled);
+}
+[data-status='UNKNOWN'],
+[data-tone='off'] {
+  --tone: var(--unknown);
+}
+[data-delivery='PENDING'] {
+  --tone: var(--info);
+}
+[data-delivery='IN_PROGRESS'] {
+  --tone: var(--transit);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 15px/1.45 var(--sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1 {
+  font: 600 26px/1.2 var(--narrow);
+  text-wrap: balance;
+}
+
+h2 {
+  font: 600 17px/1.3 var(--narrow);
+}
+
+h3 {
+  font: 600 15px/1.35 var(--sans);
+}
+
+strong {
+  font-weight: 600;
+}
+
+small {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  max-height: 60vh;
+  background: var(--surface-sunk);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+main:focus {
+  outline: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
