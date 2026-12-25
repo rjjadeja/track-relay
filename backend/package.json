@@ -22,6 +22,7 @@
     "test:coverage": "node --experimental-vm-modules --no-warnings node_modules/jest/bin/jest.js --coverage --runInBand"
   },
   "dependencies": {
+    "@api-guardian/node": "https://github.com/rjjadeja/api-guardian/releases/download/node-v1.0.0/api-guardian-node-1.0.0.tgz",
     "@nestjs/common": "12.7.6",
     "@nestjs/core": "12.7.6",
     "@nestjs/platform-express": "12.7.6",

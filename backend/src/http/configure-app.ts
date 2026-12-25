@@ -10,6 +10,7 @@ import { clientAddress } from './client-address.js';
 import { CredentialsMiddleware } from './credentials.middleware.js';
 import { ProblemFilter } from './problem.filter.js';
 import { requestLogging } from './request-logging.js';
+import { TrafficReport } from './traffic-report.js';
 
 /** Everything around the controllers. The application and the tests share it. */
 export function configureApp(app: NestExpressApplication): void {
@@ -17,6 +18,7 @@ export function configureApp(app: NestExpressApplication): void {
   const logger = app.get(AppLogger);
   const filter = app.get(ProblemFilter);
   const credentials = app.get(CredentialsMiddleware);
+  const trafficReport = app.get(TrafficReport).middleware;
 
   /** Errors before the controllers become problem documents as well. */
   const guarded =
@@ -35,6 +37,7 @@ export function configureApp(app: NestExpressApplication): void {
   app.set('trust proxy', config.trustProxyHops);
   app.use(clientAddress(config.clientIpHeader));
   app.set('etag', false);
+  if (trafficReport) app.use(trafficReport);
   app.use(requestLogging(logger));
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }) as RequestHandler);
   app.enableCors({

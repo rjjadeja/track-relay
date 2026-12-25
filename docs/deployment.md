@@ -39,6 +39,18 @@ To return to an earlier version, choose Rollback on an earlier deploy in Render.
 
 Rate limits need the real address of the visitor. `CLIENT_IP_HEADER=CF-Connecting-IP` names the header that the network in front of Render sets. A request that brings its own value for this header is refused before it reaches the app. On another host, only name a header that the proxy always overwrites, or leave the variable empty.
 
+## Monitoring with API Guardian
+
+[API Guardian](https://github.com/rjjadeja/api-guardian) can watch the traffic of the API. Its Node.js SDK is built in and switched off. Set these variables on the API service to use it:
+
+| Variable | Value |
+|---|---|
+| `API_GUARDIAN_ENABLED` | `true` |
+| `API_GUARDIAN_URL` | Address of the API Guardian API |
+| `API_GUARDIAN_KEY` | Ingestion key of the service that receives the reports |
+
+The SDK sends time, method, route pattern, status, duration and response size of each request, together with hashes of the caller and of the last path parameter, and a shortened network address. It sends no bodies, query strings, header values or tokens. `/health` is left out. When API Guardian does not answer, Track Relay works as before and the reports are dropped after some attempts.
+
 ## Limits of the free plans
 
 - The API sleeps after about 15 minutes without a visitor. The next request takes a minute or more, and the website says so while it waits. Nothing keeps the server awake on purpose.

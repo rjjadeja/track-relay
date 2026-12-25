@@ -978,6 +978,8 @@ The service checks all variables at start and stops with a clear message if one 
 | `WEBHOOK_RETRY_DELAYS_SECONDS` | `0,30,120,600,1800,7200,21600,43200` | Section 10.3 |
 | `WEBHOOK_ALLOWED_HOSTS` | empty | Section 10.4, local tests only |
 | `ALLOW_LOCAL_WEBHOOKS` | false | Section 10.4 |
+| `API_GUARDIAN_ENABLED` | false | Reports the outline of each request to API Guardian |
+| `API_GUARDIAN_URL`, `API_GUARDIAN_KEY` | empty | Address and ingestion key, required when the line above is true |
 | `SCHEDULER_ENABLED` | true | `false` stops the loop, for tests |
 | `LOG_LEVEL` | `info` | |
 

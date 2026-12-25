@@ -136,8 +136,8 @@ curl -X POST http://localhost:8082/api/v1/shipments \
 
 | Suite | Tests |
 |---|---|
-| Backend unit | 223 |
-| Backend integration, on a real PostgreSQL | 133 |
+| Backend unit | 224 |
+| Backend integration, on a real PostgreSQL | 135 |
 | Dashboard | 83 |
 | Browser, whole application | 4 |
 
@@ -154,6 +154,8 @@ The [test report](docs/testing/report.md) lists what is covered and what is not.
 ## Deployment
 
 A push to `main` runs all checks. When they pass, the same commit is deployed to Render and the live site is checked. The [deployment guide](docs/deployment.md) has every step for your own installation.
+
+The live API is watched by [API Guardian](https://github.com/rjjadeja/api-guardian), which has its own demo. It receives the outline of each request, such as route, status and duration, and never content, tokens or identities. This is off unless [three variables](docs/deployment.md#monitoring-with-api-guardian) are set.
 
 While the free server sleeps, nothing is polled or sent. Overdue work is picked up when it wakes, because every schedule is a due time in the database.
 
