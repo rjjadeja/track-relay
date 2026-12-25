@@ -29,6 +29,13 @@ services:
         value: gemini
       - key: LLM_API_KEY
         sync: false
+      # Optional: reports traffic to API Guardian. Set all three or none.
+      - key: API_GUARDIAN_ENABLED
+        sync: false
+      - key: API_GUARDIAN_URL
+        sync: false
+      - key: API_GUARDIAN_KEY
+        sync: false
 
   - type: web
     name: track-relay

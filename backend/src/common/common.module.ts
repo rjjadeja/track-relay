@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { AccessGuard } from '../http/access.js';
 import { ProblemFilter } from '../http/problem.filter.js';
+import { TrafficReport } from '../http/traffic-report.js';
 import { Clock, SystemClock } from './clock.js';
 import { APP_CONFIG, AppConfig, loadConfig } from './config.js';
 import { AppLogger } from './logger.js';
@@ -30,6 +31,7 @@ import { SecretBox } from './secret-box.js';
     RateLimiter,
     ProblemFilter,
     AccessGuard,
+    TrafficReport,
   ],
   exports: [
     APP_CONFIG,
@@ -40,6 +42,7 @@ import { SecretBox } from './secret-box.js';
     RateLimiter,
     ProblemFilter,
     AccessGuard,
+    TrafficReport,
   ],
 })
 export class CommonModule {}

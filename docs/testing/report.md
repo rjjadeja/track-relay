@@ -4,8 +4,8 @@ Figures from GitHub Actions, 25 December 2026. Every push runs all of these agai
 
 | Suite | Tests | Result |
 |---|---|---|
-| Backend, unit | 223 | All pass |
-| Backend, integration with PostgreSQL | 133 | All pass |
+| Backend, unit | 224 | All pass |
+| Backend, integration with PostgreSQL | 135 | All pass |
 | Dashboard, components and logic | 83 | All pass |
 | Browser, whole application | 4 | All pass |
 
@@ -33,6 +33,7 @@ Backend coverage from both suites together: **99.1% of lines, 84.3% of branches*
 | A new carrier needs one adapter and nothing else | `carriers.test.ts` |
 | Unknown phrases, answers of the language model, corrections by a person | `mappings.test.ts` |
 | Stuck and failed parcels, carrier performance | `insights.test.ts` |
+| Reports to API Guardian: off by default, and without content or identities | `traffic-report.test.ts` |
 | Answers match `openapi.yaml` | `contract.test.ts` and the shared test client |
 
 ## In the browser

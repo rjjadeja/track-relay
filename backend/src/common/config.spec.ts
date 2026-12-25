@@ -50,6 +50,18 @@ describe('configuration', () => {
     );
   });
 
+  it('reports to API Guardian only when that is switched on', () => {
+    const target = { API_GUARDIAN_URL: 'https://guardian.example', API_GUARDIAN_KEY: 'agk_key' };
+    expect(load(target).apiGuardian).toBeUndefined();
+    expect(load({ ...target, API_GUARDIAN_ENABLED: 'true' }).apiGuardian).toEqual({
+      url: 'https://guardian.example',
+      key: 'agk_key',
+    });
+    expect(() => load({ API_GUARDIAN_ENABLED: 'true' })).toThrow(
+      /API_GUARDIAN_URL: is required.*API_GUARDIAN_KEY: is required/,
+    );
+  });
+
   it('refuses trusted webhook hosts in production', () => {
     const env = { NODE_ENV: 'production', WEBHOOK_ALLOWED_HOSTS: 'localhost:9000' };
     expect(() => load(env)).toThrow('WEBHOOK_ALLOWED_HOSTS');

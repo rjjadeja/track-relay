@@ -63,6 +63,9 @@ const schema = z
       .transform((value) => value.split(',').map(Number)),
     WEBHOOK_ALLOWED_HOSTS: list,
     ALLOW_LOCAL_WEBHOOKS: flag,
+    API_GUARDIAN_ENABLED: flag,
+    API_GUARDIAN_URL: z.url().optional(),
+    API_GUARDIAN_KEY: z.string().optional(),
     SCHEDULER_ENABLED: z
       .enum(['true', 'false'])
       .default('true')
@@ -72,6 +75,15 @@ const schema = z
       .default('info'),
   })
   .superRefine((env, context) => {
+    for (const name of ['API_GUARDIAN_URL', 'API_GUARDIAN_KEY'] as const) {
+      if (env.API_GUARDIAN_ENABLED && !env[name]) {
+        context.addIssue({
+          code: 'custom',
+          path: [name],
+          message: 'is required when API_GUARDIAN_ENABLED is true',
+        });
+      }
+    }
     if (
       env.WEBHOOK_ALLOWED_HOSTS.length > 0 &&
       env.NODE_ENV === 'production' &&
@@ -109,6 +121,9 @@ const schema = z
     },
     webhookRetryDelays: env.WEBHOOK_RETRY_DELAYS_SECONDS,
     webhookAllowedHosts: env.WEBHOOK_ALLOWED_HOSTS,
+    apiGuardian: env.API_GUARDIAN_ENABLED
+      ? { url: env.API_GUARDIAN_URL, key: env.API_GUARDIAN_KEY }
+      : undefined,
     schedulerEnabled: env.SCHEDULER_ENABLED,
     logLevel: env.LOG_LEVEL,
   }));
