@@ -132,7 +132,7 @@ Fixed windows of 60 seconds, counted in memory per process.
 | `/hooks/*` | client IP and hash of the key | 600 |
 | `/test-receiver/{token}` | token | 120 |
 
-`RateLimit-Reset` is the number of seconds until the window ends, rounded up. The client IP is taken from `X-Forwarded-For` using `TRUST_PROXY_HOPS`. A request rejected with 401 for a bad API key counts against the client IP with a limit of 60.
+`RateLimit-Reset` is the number of seconds until the window ends, rounded up. The client IP is taken from `X-Forwarded-For` using `TRUST_PROXY_HOPS`, or from the header named in `CLIENT_IP_HEADER`, which must be one that the proxy always overwrites. A request rejected with 401 for a bad API key counts against the client IP with a limit of 60.
 
 ### 3.2 Shipment registration
 
@@ -967,6 +967,7 @@ The service checks all variables at start and stops with a clear message if one 
 | `PUBLIC_WEB_URL` | `http://localhost:5182` | Origin of the dashboard, used in public links |
 | `CORS_ALLOWED_ORIGINS` | value of `PUBLIC_WEB_URL` | Comma separated |
 | `TRUST_PROXY_HOPS` | 0 | Proxies in front of the service |
+| `CLIENT_IP_HEADER` | empty | Header with the client address, for example `CF-Connecting-IP` on Render |
 | `DEMO_MODE` | false | Section 14 |
 | `DEMO_EMAIL`, `DEMO_PASSWORD` | see section 14 | Demo login |
 | `LLM_PROVIDER` | `gemini` | `gemini`, `groq` or `ollama` |

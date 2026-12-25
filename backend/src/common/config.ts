@@ -46,6 +46,7 @@ const schema = z
     PUBLIC_WEB_URL: origin.default('http://localhost:5182'),
     CORS_ALLOWED_ORIGINS: list,
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+    CLIENT_IP_HEADER: z.string().default(''),
     DEMO_MODE: flag,
     DEMO_EMAIL: z.email().toLowerCase().default('demo@trackrelay.example'),
     DEMO_PASSWORD: z.string().min(10).max(128).default('demo-track-relay'),
@@ -94,6 +95,7 @@ const schema = z
     corsAllowedOrigins:
       env.CORS_ALLOWED_ORIGINS.length > 0 ? env.CORS_ALLOWED_ORIGINS : [env.PUBLIC_WEB_URL],
     trustProxyHops: env.TRUST_PROXY_HOPS,
+    clientIpHeader: env.CLIENT_IP_HEADER,
     demoMode: env.DEMO_MODE,
     demoEmail: env.DEMO_EMAIL,
     demoPassword: env.DEMO_PASSWORD,

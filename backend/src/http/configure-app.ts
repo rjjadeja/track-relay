@@ -6,6 +6,7 @@ import { AppLogger } from '../common/logger.js';
 import { AccessGuard } from './access.js';
 import { apiDocs } from './api-docs.js';
 import { bodyParsers } from './body.js';
+import { clientAddress } from './client-address.js';
 import { CredentialsMiddleware } from './credentials.middleware.js';
 import { ProblemFilter } from './problem.filter.js';
 import { requestLogging } from './request-logging.js';
@@ -32,6 +33,7 @@ export function configureApp(app: NestExpressApplication): void {
   // Limits depend on the path, so another spelling of a path must not reach a controller.
   app.set('case sensitive routing', true);
   app.set('trust proxy', config.trustProxyHops);
+  app.use(clientAddress(config.clientIpHeader));
   app.set('etag', false);
   app.use(requestLogging(logger));
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }) as RequestHandler);
