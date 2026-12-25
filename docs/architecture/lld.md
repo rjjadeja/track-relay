@@ -113,7 +113,7 @@ v1.75877bb4.AwMDAwMDAwMDAwMD.QML7qtZc55R2Vq2VVvZoag.vt-aWX6rFhq4y2YKoOIx1G27fz0c
 
 1. **Validation.** Zod schemas, unknown body fields are rejected. Shape errors give 400 `validation-failed` with every failing field. Unknown query parameters are ignored. A path id that is not a UUID gives 404.
 2. **Body size.** 1 MB for `/shipments`, 256 KB for inbound webhooks and the test receiver, 64 KB elsewhere. Larger bodies give 413.
-3. **Problems.** `type` is `/problems/{code}`, `instance` is the request path with secret path parts replaced by `[redacted]`. 500 answers never contain internal messages.
+3. **Problems.** `type` is `/problems/{code}`, `instance` is the request path with secret path parts replaced by `redacted`, because square brackets are not valid in a URI reference. 500 answers never contain internal messages.
 4. **Cursors.** Lists are ordered by `(created_at, id)` descending; insights by `(detected_at, id)`, shipment events by `(event_time, arrival_seq)`, carriers and carrier accounts by code ascending. The cursor is base64url of `{"v":1,"k":[...],"f":"..."}`, where `k` is the key of the last row and `f` is the first 8 hexadecimal characters of the SHA-256 of the sorted filters. A cursor that cannot be read, or whose `f` differs, gives 400 `invalid-cursor`. The server reads `limit + 1` rows to know `hasMore`.
 5. **Request id.** A valid `X-Request-Id` (8 to 64 characters from `[A-Za-z0-9-]`) is reused, otherwise a UUID is made.
 6. **Documentation.** The committed `openapi.yaml` is served at `/api/openapi.yaml` and rendered at `/api/docs`.
@@ -579,7 +579,7 @@ sequenceDiagram
 
 1. The key identifies, it does not authenticate. A valid signature or token is always required as well. An account without a webhook secret answers 401.
 2. Unknown key, missing secret and wrong signature give the same body. For an unknown key the endpoint still runs a comparison against a dummy secret. A disabled account behaves like an unknown key. An unknown slug gives 404.
-3. The key is secret. The logger, problem documents and error reports replace the last path segment with `[redacted]`. The database finds it by hash. The encrypted copy is only used to show the URL to the owner.
+3. The key is secret. The logger and error reports replace the last path segment with `[redacted]`, problem documents with `redacted`. The database finds it by hash. The encrypted copy is only used to show the URL to the owner.
 4. Verification runs on the exact bytes received, before JSON parsing. A verified body that is not JSON gives 400 `malformed-body`.
 5. After verification and before storage, personal fields are replaced by `"[removed]"` at any depth. The comparison ignores case, `_` and `-`: `consigneeName`, `customerName`, `deliveredTo`, `receivedBy`, `recievedBy`, `name`, `phone`, `mobile`, `telephone1`, `telephone2`, `email`, `address`, `address1`, `address2`, `address3`, `consignee`, `riderName`, `riderPhone`. The same filter applies to stored poll payloads.
 6. Tracking numbers that are not registered in the workspace are ignored. If all are unknown, the payload is marked `IGNORED`. Webhooks never create shipments.
