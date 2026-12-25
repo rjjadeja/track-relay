@@ -551,18 +551,25 @@ export class MockDb {
       const events = this.eventsOf(journey, now).reverse();
       for (const event of events.slice(journey.announced)) {
         for (const endpoint of this.endpoints.filter((item) => item.active)) {
-          this.deliver(endpoint, 'shipment.status_changed', journey, Date.parse(event.receivedAt), {
-            cause: 'TRACKING_UPDATE',
-            shipment: {
-              id: journey.id,
-              publicId: journey.publicId,
-              carrier: journey.carrier.code,
-              trackingNumber: journey.trackingNumber,
-              reference: journey.reference,
-              status: event.status,
-              lastEventAt: event.eventTime,
+          this.deliver(
+            endpoint,
+            'shipment.status_changed',
+            journey,
+            Date.parse(event.receivedAt),
+            {
+              cause: 'TRACKING_UPDATE',
+              shipment: {
+                id: journey.id,
+                publicId: journey.publicId,
+                carrier: journey.carrier.code,
+                trackingNumber: journey.trackingNumber,
+                reference: journey.reference,
+                status: event.status,
+                lastEventAt: event.eventTime,
+              },
             },
-          });
+            event.status,
+          );
         }
       }
       journey.announced = Math.max(journey.announced, events.length);
@@ -580,6 +587,7 @@ export class MockDb {
     journey: Journey | null,
     time: number,
     data: unknown,
+    eventStatus: CanonicalStatus | null = null,
     replayOf: WebhookDeliveryDetail | null = null,
   ): WebhookDeliveryDetail {
     const eventId = replayOf?.eventId ?? `evt_${mockId()}`;
@@ -595,6 +603,8 @@ export class MockDb {
       eventId,
       eventType,
       shipmentId: journey?.id ?? replayOf?.shipmentId ?? null,
+      trackingNumber: journey?.trackingNumber ?? replayOf?.trackingNumber ?? null,
+      eventStatus: eventStatus ?? replayOf?.eventStatus ?? null,
       status: accepted ? 'SUCCEEDED' : 'RETRYING',
       attemptCount: 1,
       maxAttempts: 8,

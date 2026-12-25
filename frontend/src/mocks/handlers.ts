@@ -542,7 +542,15 @@ export function createHandlers(db: MockDb) {
       }
       const endpoint = db.endpoints.find((item) => item.id === original.endpointId);
       if (!endpoint?.active) return problem(409, 'endpoint-inactive', 'The endpoint is off.');
-      const replay = db.deliver(endpoint, original.eventType, null, Date.now(), null, original);
+      const replay = db.deliver(
+        endpoint,
+        original.eventType,
+        null,
+        Date.now(),
+        null,
+        null,
+        original,
+      );
       return HttpResponse.json(withoutDetail(replay), { status: 202 });
     }),
 

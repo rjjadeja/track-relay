@@ -7,7 +7,7 @@ import { FilterSelect } from '../components/Field';
 import { PageHeader } from '../components/PageHeader';
 import { Pager } from '../components/Pager';
 import { EmptyState, QueryView } from '../components/States';
-import { DeliveryBadge } from '../components/Status';
+import { DeliveryBadge, StatusText } from '../components/Status';
 import { RelativeTime } from '../components/Time';
 import { DELIVERY_ERROR_LABEL, DELIVERY_LABEL } from '../lib/status';
 import { oneOf, useFilters } from '../lib/useFilters';
@@ -134,7 +134,16 @@ export function DeliveriesPage() {
                           </td>
                           <td data-label="Shipment">
                             {delivery.shipmentId ? (
-                              <Link to={`/shipments/${delivery.shipmentId}`}>Open</Link>
+                              <span className="two-line">
+                                <Link className="mono" to={`/shipments/${delivery.shipmentId}`}>
+                                  {delivery.trackingNumber ?? 'Open'}
+                                </Link>
+                                {delivery.eventStatus && (
+                                  <small>
+                                    <StatusText status={delivery.eventStatus} />
+                                  </small>
+                                )}
+                              </span>
                             ) : (
                               <span className="muted">None</span>
                             )}

@@ -1530,6 +1530,10 @@ export interface components {
             eventType: string;
             /** Format: uuid */
             shipmentId: string | null;
+            /** @description Null for a test message and after the shipment was deleted. */
+            trackingNumber: string | null;
+            /** @description The shipment status that the message carries. Null for a test message. */
+            eventStatus: components["schemas"]["CanonicalStatus"] | null;
             status: components["schemas"]["DeliveryStatus"];
             attemptCount: number;
             maxAttempts: number;

@@ -136,7 +136,9 @@ function Detail({ delivery }: { delivery: WebhookDeliveryDetail }) {
             <dt>Shipment</dt>
             <dd>
               {delivery.shipmentId ? (
-                <Link to={`/shipments/${delivery.shipmentId}`}>Open shipment</Link>
+                <Link to={`/shipments/${delivery.shipmentId}`}>
+                  {delivery.trackingNumber ?? 'Open shipment'}
+                </Link>
               ) : (
                 'None'
               )}
