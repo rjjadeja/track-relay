@@ -1,0 +1,4768 @@
+openapi: 3.1.0
+info:
+  title: Track Relay API
+  version: 1.0.0
+  summary: One API for shipment tracking across carriers
+  license:
+    name: MIT
+    identifier: MIT
+  description: |-
+    Register tracking numbers, read one canonical timeline and receive signed webhooks.
+
+    **Authentication.** Programmatic calls send an API key, the dashboard sends a short lived access token. Both use `Authorization: Bearer`. An operation that lists only `accessToken` rejects API keys with 403. `x-minimum-role` and `x-api-key-scope` give the required role and scope.
+
+    **Errors.** Every error is an RFC 7807 document (`application/problem+json`) with a stable `code`.
+
+    **Pagination.** Lists take `limit` (default 20, maximum 100) and `cursor`. A cursor is valid only with the filters it was issued for.
+
+    **Rate limits.** Every response except /health carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. A 429 adds `Retry-After`.
+
+    **Times** are UTC in ISO 8601 with milliseconds.
+servers:
+- url: http://localhost:8082/api/v1
+  description: Local
+- url: https://{host}/api/v1
+  description: Hosted
+  variables:
+    host:
+      default: localhost
+security:
+- apiKey: []
+- accessToken: []
+tags:
+- name: Authentication
+- name: Team
+- name: API keys
+- name: Carriers
+- name: Shipments
+- name: Status mappings
+- name: Webhooks
+- name: Test receiver
+- name: Inbound carrier webhooks
+- name: Insights
+- name: Simulator
+- name: Public
+- name: Operations
+paths:
+  /auth/signup:
+    post:
+      operationId: signup
+      tags:
+      - Authentication
+      summary: Create a workspace and its first owner
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+      responses:
+        '201':
+          description: Created
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/login:
+    post:
+      operationId: login
+      tags:
+      - Authentication
+      summary: Log in
+      description: Unknown email and wrong password give the same answer.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/demo:
+    post:
+      operationId: demoLogin
+      tags:
+      - Authentication
+      summary: Log in to the demo workspace
+      description: 404 when demo mode is off.
+      security: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      tags:
+      - Authentication
+      summary: Exchange a refresh token for a new session
+      description: Single use. Presenting a used token more than 10 seconds after its use revokes the whole token
+        family.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - Authentication
+      summary: Revoke the token family of a refresh token
+      description: Always 204, also for an unknown token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '204':
+          description: No content
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /me:
+    get:
+      operationId: getMe
+      tags:
+      - Authentication
+      summary: Current user and workspace
+      security:
+      - accessToken: []
+      x-minimum-role: VIEWER
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /me/password:
+    post:
+      operationId: changePassword
+      tags:
+      - Authentication
+      summary: Change the password
+      description: Revokes every refresh token of the user. A wrong current password is a 400 on currentPassword.
+      security:
+      - accessToken: []
+      x-minimum-role: VIEWER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: No content
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users:
+    get:
+      operationId: listUsers
+      tags:
+      - Team
+      summary: List members
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createUser
+      tags:
+      - Team
+      summary: Add a member
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/{id}:
+    patch:
+      operationId: updateUser
+      tags:
+      - Team
+      summary: Change name or role
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteUser
+      tags:
+      - Team
+      summary: Remove a member
+      description: The last owner cannot be removed or demoted.
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: No content
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api-keys:
+    get:
+      operationId: listApiKeys
+      tags:
+      - API keys
+      summary: List API keys, revoked ones included
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createApiKey
+      tags:
+      - API keys
+      summary: Create an API key
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api-keys/{id}:
+    delete:
+      operationId: revokeApiKey
+      tags:
+      - API keys
+      summary: Revoke an API key
+      description: Takes effect on the next request. Revoking twice also answers 204.
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: No content
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /carriers:
+    get:
+      operationId: listCarriers
+      tags:
+      - Carriers
+      summary: List carriers
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarrierList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /carriers/detect:
+    post:
+      operationId: detectCarrier
+      tags:
+      - Carriers
+      summary: Propose carriers for a tracking number
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetectRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetectResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /carrier-accounts:
+    get:
+      operationId: listCarrierAccounts
+      tags:
+      - Carriers
+      summary: List configured carriers
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarrierAccountList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /carrier-accounts/{carrier}:
+    get:
+      operationId: getCarrierAccount
+      tags:
+      - Carriers
+      summary: Read one carrier account
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - name: carrier
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarrierAccount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: putCarrierAccount
+      tags:
+      - Carriers
+      summary: Store or replace carrier credentials
+      description: carrier-not-available for a stub, carrier-managed for the simulator. Resets an AUTH_FAILED account
+        to ACTIVE.
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - name: carrier
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CarrierAccountPut'
+      responses:
+        '200':
+          description: Replaced
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarrierAccount'
+        '201':
+          description: Created
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarrierAccount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteCarrierAccount
+      tags:
+      - Carriers
+      summary: Delete carrier credentials
+      description: Shipments stay and their trackingState becomes CARRIER_NOT_CONFIGURED.
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - name: carrier
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No content
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /carrier-accounts/{carrier}/rotate-inbound-key:
+    post:
+      operationId: rotateInboundKey
+      tags:
+      - Carriers
+      summary: Replace the key in the inbound webhook URL
+      description: The old URL stops working at once.
+      security:
+      - accessToken: []
+      x-minimum-role: OWNER
+      parameters:
+      - name: carrier
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarrierAccount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /shipments:
+    post:
+      operationId: createShipments
+      tags:
+      - Shipments
+      summary: Register one shipment or a batch of up to 100
+      description: A duplicate registration returns the existing shipment unchanged. A batch always answers 200
+        with one result per item, in request order; one bad item does not affect the others. A malformed batch (more
+        than 100 items, an unknown field, an invalid tracking number) is rejected as a whole with 400.
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - $ref: '#/components/schemas/ShipmentCreate'
+              - $ref: '#/components/schemas/ShipmentBatchCreate'
+            examples:
+              single:
+                value:
+                  trackingNumber: SIMN0000000042
+                  reference: ORDER-1001
+              batch:
+                value:
+                  shipments:
+                  - trackingNumber: SIMN0000000042
+                    carrier: simulator
+                  - trackingNumber: SIMD0000000043
+                    carrier: simulator
+      responses:
+        '200':
+          description: The existing shipment (single request), or the result of a batch request
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/Shipment'
+                - $ref: '#/components/schemas/BatchResult'
+        '201':
+          description: Created (single request)
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      operationId: listShipments
+      tags:
+      - Shipments
+      summary: List shipments, newest first
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/CanonicalStatus'
+        description: Comma separated.
+        style: form
+        explode: false
+      - name: carrier
+        in: query
+        schema:
+          type: string
+          maxLength: 32
+      - name: q
+        in: query
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+        description: Prefix of the tracking number, or an exact reference.
+      - name: insight
+        in: query
+        schema:
+          $ref: '#/components/schemas/InsightType'
+        description: Only shipments with an open insight of this type.
+      - name: createdFrom
+        in: query
+        schema:
+          type: string
+          format: date-time
+        description: Inclusive.
+      - name: createdTo
+        in: query
+        schema:
+          type: string
+          format: date-time
+        description: Exclusive.
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /shipments/{id}:
+    get:
+      operationId: getShipment
+      tags:
+      - Shipments
+      summary: Shipment with its timeline
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteShipment
+      tags:
+      - Shipments
+      summary: Delete a shipment and its events
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: No content
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /shipments/{id}/events:
+    get:
+      operationId: listShipmentEvents
+      tags:
+      - Shipments
+      summary: Events, newest first
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingEventList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /shipments/{id}/events/{eventId}/raw:
+    get:
+      operationId: getEventRawPayload
+      tags:
+      - Shipments
+      summary: Raw carrier payload of an event
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RawPayload'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /shipments/{id}/refresh:
+    post:
+      operationId: refreshShipment
+      tags:
+      - Shipments
+      summary: Poll the carrier as soon as possible
+      description: One request per shipment every 15 seconds, otherwise 429 refresh-cooldown. 409 carrier-not-configured
+        when the carrier cannot be polled.
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /status-mappings:
+    get:
+      operationId: listStatusMappings
+      tags:
+      - Status mappings
+      summary: List status mappings of the workspace
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: reviewed
+        in: query
+        schema:
+          type: boolean
+      - name: carrier
+        in: query
+        schema:
+          type: string
+          maxLength: 32
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/CanonicalStatus'
+      - name: source
+        in: query
+        schema:
+          $ref: '#/components/schemas/MappingSource'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusMappingList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /status-mappings/{id}:
+    put:
+      operationId: updateStatusMapping
+      tags:
+      - Status mappings
+      summary: Correct or confirm a mapping
+      description: Applies to this workspace only. Past events are updated in the background.
+      security:
+      - accessToken: []
+      x-minimum-role: OPERATOR
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusMappingPut'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusMappingUpdated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /webhook-endpoints:
+    get:
+      operationId: listWebhookEndpoints
+      tags:
+      - Webhooks
+      summary: List endpoints
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpointList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createWebhookEndpoint
+      tags:
+      - Webhooks
+      summary: Register an endpoint
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEndpointCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpointSecret'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /webhook-endpoints/{id}:
+    get:
+      operationId: getWebhookEndpoint
+      tags:
+      - Webhooks
+      summary: Read an endpoint
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpoint'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: updateWebhookEndpoint
+      tags:
+      - Webhooks
+      summary: Change an endpoint
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEndpointUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpoint'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteWebhookEndpoint
+      tags:
+      - Webhooks
+      summary: Delete an endpoint and its delivery log
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: No content
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /webhook-endpoints/{id}/rotate-secret:
+    post:
+      operationId: rotateWebhookSecret
+      tags:
+      - Webhooks
+      summary: Issue a new signing secret
+      description: For 24 hours every delivery carries two signatures, one per secret.
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookEndpointSecret'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /webhook-endpoints/{id}/test:
+    post:
+      operationId: testWebhookEndpoint
+      tags:
+      - Webhooks
+      summary: Send a webhook.test event
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDelivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /webhook-deliveries:
+    get:
+      operationId: listWebhookDeliveries
+      tags:
+      - Webhooks
+      summary: Delivery log, newest first
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: endpointId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: shipmentId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/DeliveryStatus'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDeliveryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /webhook-deliveries/{id}:
+    get:
+      operationId: getWebhookDelivery
+      tags:
+      - Webhooks
+      summary: Delivery with body and attempts
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDeliveryDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /webhook-deliveries/{id}/replay:
+    post:
+      operationId: replayWebhookDelivery
+      tags:
+      - Webhooks
+      summary: Send a finished delivery again
+      description: Creates a new delivery with the same event id and body. Only for SUCCEEDED or FAILED deliveries
+        of an active endpoint.
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDelivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /test-receiver:
+    get:
+      operationId: getTestReceiver
+      tags:
+      - Test receiver
+      summary: Built in receiver of the workspace
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestReceiver'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateTestReceiver
+      tags:
+      - Test receiver
+      summary: Choose how the receiver answers
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestReceiverUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestReceiver'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /test-receiver/messages:
+    get:
+      operationId: listTestReceiverMessages
+      tags:
+      - Test receiver
+      summary: Last 50 received messages, newest first
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestReceiverMessageList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /test-receiver/{token}:
+    post:
+      operationId: receiveTestWebhook
+      tags:
+      - Test receiver
+      summary: Target URL for outbound webhooks
+      description: Answers according to the chosen mode, so 500 is an expected answer in the FAIL and FLAKY modes.
+      security: []
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HookAccepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /hooks/{carrier}/{tenantKey}:
+    post:
+      operationId: receiveCarrierWebhook
+      tags:
+      - Inbound carrier webhooks
+      summary: Receive a carrier webhook
+      description: carrier is the hook slug of the carrier, which can differ from its code. An unknown key, a missing
+        token and a wrong signature give the same 401 (invalid-signature). A verified request is stored and answered
+        at once; tracking numbers that are not registered are ignored.
+      security: []
+      parameters:
+      - name: carrier
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tenantKey
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HookAccepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /insights/summary:
+    get:
+      operationId: getSummary
+      tags:
+      - Insights
+      summary: Dashboard counters
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Summary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /insights/stuck:
+    get:
+      operationId: listStuckShipments
+      tags:
+      - Insights
+      summary: Stuck shipments, latest detection first
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum:
+          - OPEN
+          - RESOLVED
+          default: OPEN
+      - name: carrier
+        in: query
+        schema:
+          type: string
+          maxLength: 32
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentInsightList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /insights/failed-deliveries:
+    get:
+      operationId: listFailedDeliveries
+      tags:
+      - Insights
+      summary: Failed deliveries, latest first
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: state
+        in: query
+        schema:
+          type: string
+          enum:
+          - OPEN
+          - RESOLVED
+          default: OPEN
+      - name: carrier
+        in: query
+        schema:
+          type: string
+          maxLength: 32
+      - name: category
+        in: query
+        schema:
+          $ref: '#/components/schemas/FailureCategory'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentInsightList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /insights/carrier-performance:
+    get:
+      operationId: getCarrierPerformance
+      tags:
+      - Insights
+      summary: Carrier performance
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      parameters:
+      - name: periodDays
+        in: query
+        schema:
+          type: integer
+          enum:
+          - 7
+          - 30
+          - 90
+          default: 30
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarrierPerformanceReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /simulator/scenarios:
+    get:
+      operationId: listScenarios
+      tags:
+      - Simulator
+      summary: Available scenarios
+      description: Fixed catalogue of five entries, not paginated.
+      x-minimum-role: VIEWER
+      x-api-key-scope: READ
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ScenarioInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /simulator/shipments:
+    post:
+      operationId: createSimulatedShipments
+      tags:
+      - Simulator
+      summary: Create simulated journeys and register them
+      x-minimum-role: OPERATOR
+      x-api-key-scope: READ_WRITE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulatedShipmentsCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulatedShipmentsCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /public/track/{publicId}:
+    get:
+      operationId: trackPublic
+      tags:
+      - Public
+      summary: Public tracking page data
+      security: []
+      parameters:
+      - name: publicId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicTracking'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /public/config:
+    get:
+      operationId: getPublicConfig
+      tags:
+      - Public
+      summary: What the sign in page needs to know
+      security: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicConfig'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /health:
+    get:
+      operationId: getHealth
+      tags:
+      - Operations
+      summary: Health check
+      description: Outside /api/v1 and not rate limited.
+      security: []
+      responses:
+        '200':
+          description: ok or degraded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Database unreachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+    servers:
+    - url: http://localhost:8082
+webhooks:
+  shipment.status_changed:
+    post:
+      summary: The status of a shipment changed
+      operationId: onStatusChangedEvent
+      tags:
+      - Webhooks
+      security: []
+      parameters:
+      - name: webhook-id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Same as id in the body. Stable across retries and replays.
+      - name: webhook-timestamp
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Unix seconds of this attempt.
+      - name: webhook-signature
+        in: header
+        required: true
+        schema:
+          type: string
+        description: v1,{base64 HMAC-SHA256}. Two space separated values while a secret is being rotated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChangedEvent'
+      responses:
+        2XX:
+          description: Delivered
+        '410':
+          description: Delivery fails for good and the endpoint is disabled
+        default:
+          description: Retried on the retry schedule
+  shipment.stuck:
+    post:
+      summary: A shipment was flagged as stuck
+      operationId: onStuckEvent
+      tags:
+      - Webhooks
+      security: []
+      parameters:
+      - name: webhook-id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Same as id in the body. Stable across retries and replays.
+      - name: webhook-timestamp
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Unix seconds of this attempt.
+      - name: webhook-signature
+        in: header
+        required: true
+        schema:
+          type: string
+        description: v1,{base64 HMAC-SHA256}. Two space separated values while a secret is being rotated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StuckEvent'
+      responses:
+        2XX:
+          description: Delivered
+        '410':
+          description: Delivery fails for good and the endpoint is disabled
+        default:
+          description: Retried on the retry schedule
+  webhook.test:
+    post:
+      summary: Sent on request to try an endpoint
+      operationId: onTestEvent
+      tags:
+      - Webhooks
+      security: []
+      parameters:
+      - name: webhook-id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Same as id in the body. Stable across retries and replays.
+      - name: webhook-timestamp
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Unix seconds of this attempt.
+      - name: webhook-signature
+        in: header
+        required: true
+        schema:
+          type: string
+        description: v1,{base64 HMAC-SHA256}. Two space separated values while a secret is being rotated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestEvent'
+      responses:
+        2XX:
+          description: Delivered
+        '410':
+          description: Delivery fails for good and the endpoint is disabled
+        default:
+          description: Retried on the retry schedule
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: tr_{8 hex}_{43 base64url}
+      description: API key
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token of a signed in user
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: Values outside 1 to 100 are rejected with 400.
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        maxLength: 500
+  headers:
+    RateLimit-Limit:
+      description: Requests allowed in the current window.
+      schema:
+        type: integer
+    RateLimit-Remaining:
+      description: Requests left in the current window.
+      schema:
+        type: integer
+    RateLimit-Reset:
+      description: Seconds until the window resets.
+      schema:
+        type: integer
+    Retry-After:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+    X-Request-Id:
+      description: Request id, also present in logs and problem documents.
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: 'Codes: validation-failed, invalid-cursor, malformed-body.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: 'Codes: unauthenticated, invalid-credentials, token-expired, invalid-signature.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: 'Codes: forbidden, demo-restricted.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: 'Code: not-found. Also returned for resources of another workspace.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Codes: carrier-not-configured, carrier-not-available, carrier-managed, email-taken, quota-exceeded,
+        delivery-in-flight, endpoint-inactive, last-owner.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PayloadTooLarge:
+      description: 'Code: payload-too-large.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: 'Code: unsupported-media-type.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: 'Codes: unknown-carrier, carrier-undetermined, webhook-url-rejected.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: 'Codes: rate-limited, refresh-cooldown.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: 'Code: internal-error. The detail never holds internals.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: 'Code: service-unavailable.'
+      headers:
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    ApiKey:
+      type: object
+      required:
+      - id
+      - name
+      - prefix
+      - scope
+      - createdAt
+      - lastUsedAt
+      - expiresAt
+      - revokedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+          examples:
+          - tr_3f9a1c02
+        scope:
+          $ref: '#/components/schemas/ApiKeyScope'
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        expiresAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revokedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    ApiKeyCreate:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        scope:
+          $ref: '#/components/schemas/ApiKeyScope'
+          default: READ_WRITE
+        expiresAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Must be in the future.
+      additionalProperties: false
+    ApiKeyCreated:
+      allOf:
+      - $ref: '#/components/schemas/ApiKey'
+      - type: object
+        required:
+        - key
+        properties:
+          key:
+            type: string
+            pattern: ^tr_[0-9a-f]{8}_[A-Za-z0-9_-]{43}$
+            description: Shown once and never again.
+    ApiKeyList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiKey'
+        page:
+          $ref: '#/components/schemas/Page'
+    ApiKeyScope:
+      type: string
+      enum:
+      - READ
+      - READ_WRITE
+    BatchItemResult:
+      type: object
+      required:
+      - index
+      - outcome
+      properties:
+        index:
+          type: integer
+          minimum: 0
+        outcome:
+          type: string
+          enum:
+          - CREATED
+          - EXISTING
+          - ERROR
+        shipment:
+          $ref: '#/components/schemas/Shipment'
+        error:
+          $ref: '#/components/schemas/Problem'
+    BatchResult:
+      type: object
+      required:
+      - results
+      - summary
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchItemResult'
+        summary:
+          type: object
+          required:
+          - created
+          - existing
+          - failed
+          properties:
+            created:
+              type: integer
+            existing:
+              type: integer
+            failed:
+              type: integer
+    CanonicalStatus:
+      type: string
+      enum:
+      - INFO_RECEIVED
+      - PICKED_UP
+      - IN_TRANSIT
+      - OUT_FOR_DELIVERY
+      - DELIVERED
+      - FAILED_ATTEMPT
+      - EXCEPTION
+      - RTO_INITIATED
+      - RTO_DELIVERED
+      - CANCELLED
+      - UNKNOWN
+      description: Canonical status. UNKNOWN also describes a shipment that has no events yet (lastEventAt is null).
+    Carrier:
+      type: object
+      required:
+      - code
+      - name
+      - availability
+      - configured
+      - capabilities
+      - credentialFields
+      - documentationUrl
+      - health
+      - pausedUntil
+      properties:
+        code:
+          type: string
+          examples:
+          - delhivery
+        name:
+          type: string
+        availability:
+          type: string
+          enum:
+          - AVAILABLE
+          - STUB
+          description: 'STUB: the adapter has no public documentation to build from and always answers "not configured".'
+        configured:
+          type: boolean
+          description: True when this workspace can track with the carrier now.
+        capabilities:
+          type: object
+          required:
+          - polling
+          - webhooks
+          - batchSize
+          properties:
+            polling:
+              type: boolean
+            webhooks:
+              type: boolean
+            batchSize:
+              type: integer
+              minimum: 1
+        credentialFields:
+          type: array
+          items:
+            $ref: '#/components/schemas/CredentialField'
+        documentationUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+        health:
+          type: string
+          enum:
+          - OPERATIONAL
+          - PAUSED
+          - RECOVERING
+          description: 'Circuit breaker state: CLOSED, OPEN, HALF_OPEN.'
+        pausedUntil:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    CarrierAccount:
+      type: object
+      required:
+      - carrier
+      - status
+      - configuredFields
+      - inboundWebhookUrl
+      - webhookVerification
+      - simulatorWebhookSecret
+      - managed
+      - createdAt
+      - updatedAt
+      properties:
+        carrier:
+          $ref: '#/components/schemas/CarrierRef'
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - AUTH_FAILED
+          - DISABLED
+        configuredFields:
+          type: array
+          items:
+            type: string
+          description: Names of stored credential fields. Values are never returned.
+        inboundWebhookUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+          description: Contains the inbound key. Treat it as confidential. Null when the carrier has no webhook
+            support.
+        webhookVerification:
+          type: string
+          enum:
+          - CONFIGURED
+          - MISSING_TOKEN
+          - NOT_SUPPORTED
+        simulatorWebhookSecret:
+          type:
+          - string
+          - 'null'
+          description: Only for the simulator, whose secret is generated by this system, so that signed test webhooks
+            can be produced. Null for every other carrier.
+        managed:
+          type: boolean
+          description: True for the simulator account, which cannot be changed or removed.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CarrierAccountList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarrierAccount'
+        page:
+          $ref: '#/components/schemas/Page'
+    CarrierAccountPut:
+      type: object
+      required:
+      - credentials
+      properties:
+        credentials:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 2048
+          description: Keys come from Carrier.credentialFields. Replaces all stored values.
+        enabled:
+          type: boolean
+          default: true
+      additionalProperties: false
+    CarrierCandidate:
+      type: object
+      required:
+      - carrier
+      - confidence
+      - configured
+      properties:
+        carrier:
+          $ref: '#/components/schemas/CarrierRef'
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        configured:
+          type: boolean
+    CarrierList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Carrier'
+        page:
+          $ref: '#/components/schemas/Page'
+    CarrierPerformance:
+      type: object
+      required:
+      - carrier
+      - shipments
+      - delivered
+      - inProgress
+      - returned
+      - deliveredRate
+      - failedAttemptRate
+      - medianTransitHours
+      - p95TransitHours
+      - openStuck
+      - weekly
+      properties:
+        carrier:
+          $ref: '#/components/schemas/CarrierRef'
+        shipments:
+          type: integer
+        delivered:
+          type: integer
+        inProgress:
+          type: integer
+        returned:
+          type: integer
+        deliveredRate:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+          description: delivered / (delivered + returned)
+        failedAttemptRate:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+          description: Share of shipments with at least one FAILED_ATTEMPT event
+        medianTransitHours:
+          type:
+          - number
+          - 'null'
+          description: Journey time from the first PICKED_UP to the first DELIVERED event
+        p95TransitHours:
+          type:
+          - number
+          - 'null'
+        openStuck:
+          type: integer
+        weekly:
+          type: array
+          items:
+            type: object
+            required:
+            - weekStart
+            - shipments
+            - delivered
+            - medianTransitHours
+            properties:
+              weekStart:
+                type: string
+                format: date
+              shipments:
+                type: integer
+              delivered:
+                type: integer
+              medianTransitHours:
+                type:
+                - number
+                - 'null'
+    CarrierPerformanceReport:
+      type: object
+      required:
+      - periodDays
+      - generatedAt
+      - carriers
+      properties:
+        periodDays:
+          type: integer
+          enum:
+          - 7
+          - 30
+          - 90
+        generatedAt:
+          type: string
+          format: date-time
+        carriers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarrierPerformance'
+    CarrierRef:
+      type: object
+      required:
+      - code
+      - name
+      properties:
+        code:
+          type: string
+          examples:
+          - simulator
+        name:
+          type: string
+    ChangePasswordRequest:
+      type: object
+      required:
+      - currentPassword
+      - newPassword
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+          format: password
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 128
+          format: password
+      additionalProperties: false
+    CredentialField:
+      type: object
+      required:
+      - name
+      - label
+      - secret
+      - required
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        secret:
+          type: boolean
+        required:
+          type: boolean
+        help:
+          type: string
+    DeliveryError:
+      type: string
+      enum:
+      - TIMEOUT
+      - DNS_FAILURE
+      - CONNECTION_FAILED
+      - TLS_ERROR
+      - BLOCKED_ADDRESS
+      - REDIRECT_NOT_FOLLOWED
+      - HTTP_STATUS
+      - ENDPOINT_INACTIVE
+      - WORKER_LOST
+    DeliveryStatus:
+      type: string
+      enum:
+      - PENDING
+      - IN_PROGRESS
+      - RETRYING
+      - SUCCEEDED
+      - FAILED
+    DetectRequest:
+      type: object
+      required:
+      - trackingNumber
+      properties:
+        trackingNumber:
+          type: string
+          minLength: 4
+          maxLength: 64
+          pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
+          description: Spaces are removed and letters are upper cased before storage. 4 to 64 characters after normalisation.
+      additionalProperties: false
+    DetectResponse:
+      type: object
+      required:
+      - trackingNumber
+      - candidates
+      - selected
+      properties:
+        trackingNumber:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarrierCandidate'
+          description: Confidence above 0 only, highest first.
+        selected:
+          oneOf:
+          - $ref: '#/components/schemas/CarrierRef'
+          - type: 'null'
+    FailureCategory:
+      type: string
+      enum:
+      - CUSTOMER_UNAVAILABLE
+      - ADDRESS_ISSUE
+      - REFUSED
+      - PAYMENT_NOT_READY
+      - RESCHEDULE_REQUESTED
+      - OTHER
+    FieldError:
+      type: object
+      required:
+      - path
+      - code
+      - message
+      properties:
+        path:
+          type: string
+          description: JSON path of the field, for example shipments[3].trackingNumber
+        code:
+          type: string
+        message:
+          type: string
+    Health:
+      type: object
+      required:
+      - status
+      - version
+      - uptimeSeconds
+      - checks
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - unavailable
+        version:
+          type: string
+        uptimeSeconds:
+          type: integer
+        checks:
+          type: object
+          required:
+          - database
+          - queue
+          - scheduler
+          - ai
+          properties:
+            database:
+              type: string
+              enum:
+              - up
+              - down
+            queue:
+              type: string
+              enum:
+              - up
+              - down
+            scheduler:
+              type: string
+              enum:
+              - up
+              - late
+            ai:
+              type: string
+              enum:
+              - enabled
+              - fallback
+    HookAccepted:
+      type: object
+      required:
+      - received
+      properties:
+        received:
+          type: boolean
+          const: true
+    Insight:
+      type: object
+      required:
+      - id
+      - type
+      - state
+      - detectedAt
+      - resolvedAt
+      - explanation
+      - explanationSource
+      - silenceSeconds
+      - thresholdSeconds
+      - remark
+      - category
+      - suggestedAction
+      - classificationPending
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/InsightType'
+        state:
+          type: string
+          enum:
+          - OPEN
+          - RESOLVED
+        detectedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        explanation:
+          type: string
+          maxLength: 300
+        explanationSource:
+          type: string
+          enum:
+          - TEMPLATE
+          - RULE
+          - AI
+        silenceSeconds:
+          type:
+          - integer
+          - 'null'
+          description: STUCK only. Journey time.
+        thresholdSeconds:
+          type:
+          - integer
+          - 'null'
+          description: STUCK only. Journey time.
+        remark:
+          type:
+          - string
+          - 'null'
+          description: FAILED_DELIVERY only.
+        category:
+          oneOf:
+          - $ref: '#/components/schemas/FailureCategory'
+          - type: 'null'
+        suggestedAction:
+          oneOf:
+          - $ref: '#/components/schemas/SuggestedAction'
+          - type: 'null'
+        classificationPending:
+          type: boolean
+          description: True while the remark waits for the language model.
+    InsightType:
+      type: string
+      enum:
+      - STUCK
+      - FAILED_DELIVERY
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+          format: password
+      additionalProperties: false
+    MappingSource:
+      type: string
+      enum:
+      - RULE
+      - AI
+      - HUMAN
+    Me:
+      type: object
+      required:
+      - user
+      - tenant
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        tenant:
+          $ref: '#/components/schemas/Tenant'
+    Page:
+      type: object
+      required:
+      - limit
+      - hasMore
+      - nextCursor
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        hasMore:
+          type: boolean
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          description: Opaque. Pass it back as cursor with the same filters.
+    Problem:
+      type: object
+      description: RFC 7807 problem document.
+      required:
+      - type
+      - title
+      - status
+      - code
+      - requestId
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: /problems/{code}
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+          description: Request path
+        code:
+          $ref: '#/components/schemas/ProblemCode'
+        requestId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarrierCandidate'
+          description: Present only for carrier-undetermined.
+      examples:
+      - type: /problems/validation-failed
+        title: Validation failed
+        status: 400
+        detail: 1 field is invalid.
+        instance: /api/v1/shipments
+        code: validation-failed
+        requestId: 01945c1e-7c5a-7c11-b9a4-0d1f0e6b2a10
+        errors:
+        - path: trackingNumber
+          code: too_small
+          message: Tracking number must have at least 4 characters.
+    ProblemCode:
+      type: string
+      enum:
+      - validation-failed
+      - invalid-cursor
+      - malformed-body
+      - unauthenticated
+      - invalid-credentials
+      - token-expired
+      - invalid-signature
+      - forbidden
+      - demo-restricted
+      - not-found
+      - unknown-carrier
+      - carrier-undetermined
+      - carrier-not-configured
+      - carrier-not-available
+      - carrier-managed
+      - email-taken
+      - webhook-url-rejected
+      - quota-exceeded
+      - delivery-in-flight
+      - endpoint-inactive
+      - last-owner
+      - payload-too-large
+      - unsupported-media-type
+      - rate-limited
+      - refresh-cooldown
+      - internal-error
+      - service-unavailable
+    PublicConfig:
+      type: object
+      required:
+      - demoEnabled
+      - aiMode
+      properties:
+        demoEnabled:
+          type: boolean
+        aiMode:
+          type: string
+          enum:
+          - ENABLED
+          - FALLBACK
+    PublicEvent:
+      type: object
+      required:
+      - status
+      - description
+      - location
+      - eventTime
+      properties:
+        status:
+          $ref: '#/components/schemas/CanonicalStatus'
+        description:
+          type: string
+        location:
+          type:
+          - string
+          - 'null'
+        eventTime:
+          type: string
+          format: date-time
+    PublicTracking:
+      type: object
+      required:
+      - publicId
+      - senderName
+      - carrierName
+      - trackingNumberMasked
+      - title
+      - status
+      - lastEventAt
+      - simulated
+      - events
+      properties:
+        publicId:
+          type: string
+        senderName:
+          type: string
+        carrierName:
+          type: string
+        trackingNumberMasked:
+          type: string
+          examples:
+          - ••••••0042
+        title:
+          type:
+          - string
+          - 'null'
+        status:
+          $ref: '#/components/schemas/CanonicalStatus'
+        lastEventAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        simulated:
+          type: boolean
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicEvent'
+          maxItems: 100
+          description: Newest first. Remarks are left out because they can hold personal details.
+    RawPayload:
+      type: object
+      required:
+      - eventId
+      - source
+      - receivedAt
+      - payload
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+          - POLL
+          - WEBHOOK
+        receivedAt:
+          type: string
+          format: date-time
+        payload:
+          description: Carrier payload as received, with personal fields replaced by "[removed]".
+    RefreshRequest:
+      type: object
+      required:
+      - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+          maxLength: 200
+      additionalProperties: false
+    Role:
+      type: string
+      enum:
+      - OWNER
+      - OPERATOR
+      - VIEWER
+    Scenario:
+      type: string
+      enum:
+      - NORMAL_DELIVERY
+      - DELAYED_IN_TRANSIT
+      - TWO_FAILED_ATTEMPTS_THEN_RTO
+      - STUCK_NO_UPDATES
+      - DUPLICATE_AND_OUT_OF_ORDER
+    ScenarioInfo:
+      type: object
+      required:
+      - code
+      - name
+      - description
+      - journeyHours
+      - finalStatus
+      properties:
+        code:
+          $ref: '#/components/schemas/Scenario'
+        name:
+          type: string
+        description:
+          type: string
+        journeyHours:
+          type: integer
+          description: Length without variation.
+        finalStatus:
+          $ref: '#/components/schemas/CanonicalStatus'
+    Session:
+      type: object
+      required:
+      - accessToken
+      - expiresIn
+      - refreshToken
+      - refreshExpiresAt
+      - user
+      - tenant
+      properties:
+        accessToken:
+          type: string
+          description: JWT, HS256, 15 minutes.
+        expiresIn:
+          type: integer
+          description: Seconds until the access token expires.
+          examples:
+          - 900
+        refreshToken:
+          type: string
+          description: Opaque, single use, 7 days.
+        refreshExpiresAt:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/User'
+        tenant:
+          $ref: '#/components/schemas/Tenant'
+    Shipment:
+      type: object
+      required:
+      - id
+      - publicId
+      - publicUrl
+      - carrier
+      - trackingNumber
+      - reference
+      - title
+      - status
+      - statusSequence
+      - statusChangedAt
+      - lastEventAt
+      - lastLocation
+      - trackingState
+      - nextPollAt
+      - lastPolledAt
+      - pollFailures
+      - simulated
+      - timeScale
+      - openInsights
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        publicId:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22}$
+        publicUrl:
+          type: string
+          format: uri
+        carrier:
+          $ref: '#/components/schemas/CarrierRef'
+        trackingNumber:
+          type: string
+        reference:
+          type:
+          - string
+          - 'null'
+        title:
+          type:
+          - string
+          - 'null'
+        status:
+          $ref: '#/components/schemas/CanonicalStatus'
+        statusSequence:
+          type: integer
+          minimum: 0
+          description: Increases by one on every status change.
+        statusChangedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        lastEventAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        lastLocation:
+          type:
+          - string
+          - 'null'
+        trackingState:
+          $ref: '#/components/schemas/TrackingState'
+        nextPollAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        lastPolledAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        pollFailures:
+          type: integer
+          minimum: 0
+        simulated:
+          type: boolean
+        timeScale:
+          type: integer
+          minimum: 1
+          description: 1 for real shipments. Simulated journeys run this many times faster.
+        openInsights:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightType'
+        createdAt:
+          type: string
+          format: date-time
+    ShipmentBatchCreate:
+      type: object
+      required:
+      - shipments
+      properties:
+        shipments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShipmentCreate'
+          minItems: 1
+          maxItems: 100
+      additionalProperties: false
+    ShipmentCreate:
+      type: object
+      required:
+      - trackingNumber
+      properties:
+        trackingNumber:
+          type: string
+          minLength: 4
+          maxLength: 64
+          pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
+          description: Spaces are removed and letters are upper cased before storage. 4 to 64 characters after normalisation.
+        carrier:
+          type: string
+          maxLength: 32
+          description: Carrier code. Detected when omitted.
+        reference:
+          type: string
+          maxLength: 100
+          description: Your own order reference.
+        title:
+          type: string
+          maxLength: 120
+      additionalProperties: false
+    ShipmentDetail:
+      allOf:
+      - $ref: '#/components/schemas/Shipment'
+      - type: object
+        required:
+        - events
+        - eventCount
+        - insights
+        properties:
+          events:
+            type: array
+            items:
+              $ref: '#/components/schemas/TrackingEvent'
+            maxItems: 50
+            description: Newest first, at most 50.
+          eventCount:
+            type: integer
+          insights:
+            type: array
+            items:
+              $ref: '#/components/schemas/Insight'
+    ShipmentInsight:
+      type: object
+      required:
+      - insight
+      - shipment
+      properties:
+        insight:
+          $ref: '#/components/schemas/Insight'
+        shipment:
+          $ref: '#/components/schemas/Shipment'
+    ShipmentInsightList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShipmentInsight'
+        page:
+          $ref: '#/components/schemas/Page'
+    ShipmentList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Shipment'
+        page:
+          $ref: '#/components/schemas/Page'
+    SignupRequest:
+      type: object
+      required:
+      - workspaceName
+      - name
+      - email
+      - password
+      properties:
+        workspaceName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+          format: password
+      additionalProperties: false
+    SimulatedShipmentsCreate:
+      type: object
+      required:
+      - scenario
+      properties:
+        scenario:
+          $ref: '#/components/schemas/Scenario'
+        count:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 1
+        timeScale:
+          type: integer
+          minimum: 60
+          maximum: 1440
+          default: 720
+          description: 720 means that one journey hour takes five seconds.
+        channel:
+          type: string
+          enum:
+          - POLL
+          - WEBHOOK
+          - BOTH
+          default: BOTH
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 0 gives the exact scripted offsets. Omit for a random seed. Item n of a batch uses seed +
+            n, except that seed 0 stays 0.
+        reference:
+          type: string
+          maxLength: 100
+      additionalProperties: false
+    SimulatedShipmentsCreated:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Shipment'
+    StatusChangedEvent:
+      type: object
+      required:
+      - id
+      - type
+      - timestamp
+      - data
+      properties:
+        id:
+          type: string
+        type:
+          const: shipment.status_changed
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        data:
+          type: object
+          required:
+          - cause
+          - shipment
+          - newEvents
+          properties:
+            cause:
+              type: string
+              enum:
+              - TRACKING_UPDATE
+              - MAPPING_CORRECTION
+            shipment:
+              $ref: '#/components/schemas/WebhookShipment'
+            newEvents:
+              type: array
+              items:
+                type: object
+                required:
+                - id
+                - status
+                - rawStatus
+                - location
+                - eventTime
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    $ref: '#/components/schemas/CanonicalStatus'
+                  rawStatus:
+                    type: string
+                  location:
+                    type:
+                    - string
+                    - 'null'
+                  eventTime:
+                    type: string
+                    format: date-time
+              maxItems: 50
+              description: Events added by the same update, oldest first. Empty for MAPPING_CORRECTION.
+    StatusMapping:
+      type: object
+      required:
+      - id
+      - carrier
+      - phrase
+      - example
+      - status
+      - suggestedStatus
+      - source
+      - confidence
+      - reviewed
+      - aiState
+      - occurrences
+      - reviewedBy
+      - reviewedAt
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        carrier:
+          $ref: '#/components/schemas/CarrierRef'
+        phrase:
+          type: string
+          description: Normalised phrase used as the key.
+        example:
+          type: string
+          description: First raw text seen for the phrase.
+        status:
+          $ref: '#/components/schemas/CanonicalStatus'
+        suggestedStatus:
+          oneOf:
+          - $ref: '#/components/schemas/CanonicalStatus'
+          - type: 'null'
+        source:
+          $ref: '#/components/schemas/MappingSource'
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        reviewed:
+          type: boolean
+        aiState:
+          type: string
+          enum:
+          - NOT_NEEDED
+          - PENDING
+          - RESOLVED
+          - LOW_CONFIDENCE
+        occurrences:
+          type: integer
+          description: Events of this workspace that use the phrase.
+        reviewedBy:
+          type:
+          - string
+          - 'null'
+        reviewedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    StatusMappingList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusMapping'
+        page:
+          $ref: '#/components/schemas/Page'
+    StatusMappingPut:
+      type: object
+      description: Sending the current status confirms the mapping.
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/CanonicalStatus'
+      additionalProperties: false
+    StatusMappingUpdated:
+      type: object
+      required:
+      - mapping
+      - affectedEvents
+      - reapply
+      properties:
+        mapping:
+          $ref: '#/components/schemas/StatusMapping'
+        affectedEvents:
+          type: integer
+        reapply:
+          type: string
+          enum:
+          - QUEUED
+          - NOT_NEEDED
+    StuckEvent:
+      type: object
+      required:
+      - id
+      - type
+      - timestamp
+      - data
+      properties:
+        id:
+          type: string
+        type:
+          const: shipment.stuck
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        data:
+          type: object
+          required:
+          - shipment
+          - insight
+          properties:
+            shipment:
+              $ref: '#/components/schemas/WebhookShipment'
+            insight:
+              type: object
+              required:
+              - id
+              - silenceSeconds
+              - thresholdSeconds
+              - explanation
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                silenceSeconds:
+                  type: integer
+                thresholdSeconds:
+                  type: integer
+                explanation:
+                  type: string
+    SuggestedAction:
+      type: string
+      enum:
+      - CONTACT_CUSTOMER_AND_REATTEMPT
+      - CONFIRM_ADDRESS_WITH_CUSTOMER
+      - CONFIRM_INTENT_OR_RETURN
+      - ARRANGE_PAYMENT_AND_REATTEMPT
+      - CONFIRM_NEW_DELIVERY_DATE
+      - REVIEW_REMARK_MANUALLY
+    Summary:
+      type: object
+      required:
+      - totalShipments
+      - activeShipments
+      - deliveredLast7Days
+      - byStatus
+      - openStuck
+      - openFailedDeliveries
+      - mappingsToReview
+      - failedWebhookDeliveriesLast24h
+      properties:
+        totalShipments:
+          type: integer
+        activeShipments:
+          type: integer
+        deliveredLast7Days:
+          type: integer
+        byStatus:
+          type: array
+          items:
+            type: object
+            required:
+            - status
+            - count
+            properties:
+              status:
+                $ref: '#/components/schemas/CanonicalStatus'
+              count:
+                type: integer
+          description: All eleven statuses, zero counts included.
+        openStuck:
+          type: integer
+        openFailedDeliveries:
+          type: integer
+        mappingsToReview:
+          type: integer
+        failedWebhookDeliveriesLast24h:
+          type: integer
+    Tenant:
+      type: object
+      required:
+      - id
+      - name
+      - isDemo
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        isDemo:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    TestEvent:
+      type: object
+      required:
+      - id
+      - type
+      - timestamp
+      - data
+      properties:
+        id:
+          type: string
+        type:
+          const: webhook.test
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        data:
+          type: object
+          required:
+          - message
+          properties:
+            message:
+              type: string
+    TestReceiver:
+      type: object
+      required:
+      - url
+      - mode
+      properties:
+        url:
+          type: string
+          format: uri
+        mode:
+          $ref: '#/components/schemas/TestReceiverMode'
+    TestReceiverMessage:
+      type: object
+      required:
+      - id
+      - webhookId
+      - signatureValid
+      - respondedWith
+      - body
+      - receivedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        webhookId:
+          type:
+          - string
+          - 'null'
+        signatureValid:
+          type: boolean
+        respondedWith:
+          type: integer
+        body:
+          type: string
+        receivedAt:
+          type: string
+          format: date-time
+    TestReceiverMessageList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TestReceiverMessage'
+        page:
+          $ref: '#/components/schemas/Page'
+    TestReceiverMode:
+      type: string
+      enum:
+      - OK
+      - FAIL
+      - TIMEOUT
+      - FLAKY
+      description: OK answers 200. FAIL answers 500. TIMEOUT waits 15 seconds. FLAKY answers 500 for the first two
+        attempts of each webhook-id and 200 afterwards.
+    TestReceiverUpdate:
+      type: object
+      required:
+      - mode
+      properties:
+        mode:
+          $ref: '#/components/schemas/TestReceiverMode'
+      additionalProperties: false
+    TrackingEvent:
+      type: object
+      required:
+      - id
+      - status
+      - rawStatus
+      - remark
+      - location
+      - eventTime
+      - receivedAt
+      - source
+      - mapping
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/CanonicalStatus'
+        rawStatus:
+          type: string
+        remark:
+          type:
+          - string
+          - 'null'
+        location:
+          type:
+          - string
+          - 'null'
+        eventTime:
+          type: string
+          format: date-time
+        receivedAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+          enum:
+          - POLL
+          - WEBHOOK
+        mapping:
+          type: object
+          required:
+          - id
+          - source
+          - confidence
+          - reviewed
+          properties:
+            id:
+              type: string
+              format: uuid
+            source:
+              $ref: '#/components/schemas/MappingSource'
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+            reviewed:
+              type: boolean
+    TrackingEventList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackingEvent'
+        page:
+          $ref: '#/components/schemas/Page'
+    TrackingState:
+      type: string
+      enum:
+      - ACTIVE
+      - COMPLETED
+      - STALE
+      - CARRIER_NOT_CONFIGURED
+      - CARRIER_AUTH_FAILED
+      - CARRIER_PAUSED
+      description: Why the shipment is or is not being polled. Derived when read, never stored.
+    User:
+      type: object
+      required:
+      - id
+      - email
+      - name
+      - role
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        createdAt:
+          type: string
+          format: date-time
+    UserCreate:
+      type: object
+      description: The owner chooses an initial password and passes it on; no email is sent.
+      required:
+      - name
+      - email
+      - password
+      - role
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+          format: password
+        role:
+          $ref: '#/components/schemas/Role'
+      additionalProperties: false
+    UserList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        page:
+          $ref: '#/components/schemas/Page'
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        role:
+          $ref: '#/components/schemas/Role'
+      minProperties: 1
+      additionalProperties: false
+    WebhookAttempt:
+      type: object
+      required:
+      - attempt
+      - startedAt
+      - durationMs
+      - responseCode
+      - error
+      - responseExcerpt
+      properties:
+        attempt:
+          type: integer
+          minimum: 1
+        startedAt:
+          type: string
+          format: date-time
+        durationMs:
+          type:
+          - integer
+          - 'null'
+        responseCode:
+          type:
+          - integer
+          - 'null'
+        error:
+          oneOf:
+          - $ref: '#/components/schemas/DeliveryError'
+          - type: 'null'
+        responseExcerpt:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+    WebhookDelivery:
+      type: object
+      required:
+      - id
+      - endpointId
+      - endpointUrl
+      - eventId
+      - eventType
+      - shipmentId
+      - status
+      - attemptCount
+      - maxAttempts
+      - responseCode
+      - lastError
+      - nextAttemptAt
+      - replayOf
+      - createdAt
+      - completedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        endpointId:
+          type: string
+          format: uuid
+        endpointUrl:
+          type: string
+          format: uri
+        eventId:
+          type: string
+          pattern: ^evt_[0-9a-f-]{36}$
+        eventType:
+          type: string
+          description: A WebhookEventType or webhook.test
+        shipmentId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          $ref: '#/components/schemas/DeliveryStatus'
+        attemptCount:
+          type: integer
+          minimum: 0
+        maxAttempts:
+          type: integer
+        responseCode:
+          type:
+          - integer
+          - 'null'
+        lastError:
+          oneOf:
+          - $ref: '#/components/schemas/DeliveryError'
+          - type: 'null'
+        nextAttemptAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        replayOf:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    WebhookDeliveryDetail:
+      allOf:
+      - $ref: '#/components/schemas/WebhookDelivery'
+      - type: object
+        required:
+        - requestBody
+        - attempts
+        properties:
+          requestBody:
+            type: string
+            description: The exact signed body.
+          attempts:
+            type: array
+            items:
+              $ref: '#/components/schemas/WebhookAttempt'
+    WebhookDeliveryList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookDelivery'
+        page:
+          $ref: '#/components/schemas/Page'
+    WebhookEndpoint:
+      type: object
+      required:
+      - id
+      - url
+      - description
+      - events
+      - active
+      - disabledReason
+      - createdAt
+      - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        description:
+          type:
+          - string
+          - 'null'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookEventType'
+        active:
+          type: boolean
+        disabledReason:
+          type:
+          - string
+          - 'null'
+          enum:
+          - OWNER
+          - GONE
+          - null
+          description: 'GONE: the receiver answered 410.'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    WebhookEndpointCreate:
+      type: object
+      required:
+      - url
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: https only. Must resolve to public addresses. See the outbound webhook rules in the low level
+            design.
+        description:
+          type: string
+          maxLength: 200
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookEventType'
+          minItems: 1
+          uniqueItems: true
+          default:
+          - shipment.status_changed
+      additionalProperties: false
+    WebhookEndpointList:
+      type: object
+      required:
+      - data
+      - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookEndpoint'
+        page:
+          $ref: '#/components/schemas/Page'
+    WebhookEndpointSecret:
+      type: object
+      required:
+      - endpoint
+      - secret
+      - previousSecretExpiresAt
+      properties:
+        endpoint:
+          $ref: '#/components/schemas/WebhookEndpoint'
+        secret:
+          type: string
+          pattern: ^whsec_[A-Za-z0-9+/]{43}=$
+          description: Shown only in this response.
+        previousSecretExpiresAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    WebhookEndpointUpdate:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: https only. Must resolve to public addresses. See the outbound webhook rules in the low level
+            design.
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookEventType'
+          minItems: 1
+          uniqueItems: true
+        active:
+          type: boolean
+      minProperties: 1
+      additionalProperties: false
+    WebhookEventType:
+      type: string
+      enum:
+      - shipment.status_changed
+      - shipment.stuck
+    WebhookShipment:
+      type: object
+      required:
+      - id
+      - publicId
+      - publicUrl
+      - carrier
+      - trackingNumber
+      - reference
+      - status
+      - previousStatus
+      - sequence
+      - lastEventAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        publicId:
+          type: string
+        publicUrl:
+          type: string
+          format: uri
+        carrier:
+          type: string
+        trackingNumber:
+          type: string
+        reference:
+          type:
+          - string
+          - 'null'
+        status:
+          $ref: '#/components/schemas/CanonicalStatus'
+        previousStatus:
+          $ref: '#/components/schemas/CanonicalStatus'
+        sequence:
+          type: integer
+          description: Order by this value; deliveries can arrive out of order.
+        lastEventAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
