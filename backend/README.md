@@ -31,6 +31,8 @@ The integration tests need a PostgreSQL server and a user that may create databa
 
 ## Add a carrier
 
+The [guide](../docs/add-a-carrier.md) has a complete example. In short:
+
 1. Write an adapter in `src/carriers/adapters` that implements `CarrierAdapter` from `src/carriers/adapter.ts`. `meta` holds the name, the credential fields, the call limit and the exact status texts. `track` gives one result per number and throws only `CarrierError`. `verifyWebhook` and `parseWebhook` are for carriers that send webhooks.
 2. Add one line to `ADAPTERS` in `src/carriers/registry.ts`.
 
