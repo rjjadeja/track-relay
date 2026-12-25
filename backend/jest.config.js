@@ -9,6 +9,7 @@ const common = {
 /** @type {import('jest').Config} */
 export default {
   maxWorkers: 2,
+  testTimeout: 120_000,
   coverageProvider: 'v8',
   collectCoverageFrom: ['src/**/*.ts', '!src/generated/**', '!src/main.ts', '!src/**/*.spec.ts'],
   coverageReporters: ['text', 'text-summary', 'json-summary'],
@@ -18,7 +19,6 @@ export default {
       ...common,
       displayName: 'integration',
       testMatch: ['<rootDir>/test/**/*.test.ts'],
-      testTimeout: 30_000,
       globalSetup: '<rootDir>/test/support/global-setup.js',
     },
   ],

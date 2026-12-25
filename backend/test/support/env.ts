@@ -1,7 +1,7 @@
 import { AppConfig, loadConfig } from '../../src/common/config.js';
 
 /** Settings of the tests. Background work runs only when a test asks for it. */
-export function testConfig(overrides: Record<string, string> = {}): AppConfig {
+export function testConfig(overrides: NodeJS.ProcessEnv = {}): AppConfig {
   return loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: process.env['TEST_DATABASE_URL'] ?? 'postgresql://localhost/not-used',

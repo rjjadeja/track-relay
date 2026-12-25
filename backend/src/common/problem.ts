@@ -96,5 +96,5 @@ const SECRET_PATHS = [
 /** The request path without its query and without keys that are part of the path. */
 export function safePath(url: string): string {
   const path = url.split('?')[0]!;
-  return SECRET_PATHS.reduce((value, pattern) => value.replace(pattern, '$1[redacted]'), path);
+  return SECRET_PATHS.reduce((value, pattern) => value.replace(pattern, '$1redacted'), path);
 }

@@ -7,8 +7,7 @@ const DATABASE = 'track_relay_test';
 
 /** Creates an empty test database and applies the committed migrations to it. */
 export default async function setup() {
-  const server =
-    process.env.TEST_DATABASE_SERVER ?? 'postgresql://track:track@localhost:5442/track_relay';
+  const server = process.env.DATABASE_URL ?? 'postgresql://track:track@localhost:5442/track_relay';
   const admin = new pg.Client({ connectionString: server });
   await admin.connect();
   await admin.query(`DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
