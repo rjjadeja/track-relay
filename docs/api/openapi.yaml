@@ -4509,6 +4509,8 @@ components:
       - eventId
       - eventType
       - shipmentId
+      - trackingNumber
+      - eventStatus
       - status
       - attemptCount
       - maxAttempts
@@ -4539,6 +4541,16 @@ components:
           - string
           - 'null'
           format: uuid
+        trackingNumber:
+          type:
+          - string
+          - 'null'
+          description: Null for a test message and after the shipment was deleted.
+        eventStatus:
+          description: The shipment status that the message carries. Null for a test message.
+          oneOf:
+          - $ref: '#/components/schemas/CanonicalStatus'
+          - type: 'null'
         status:
           $ref: '#/components/schemas/DeliveryStatus'
         attemptCount:

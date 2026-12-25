@@ -902,14 +902,14 @@ Active when `DEMO_MODE=true`.
 **Seed**
 
 1. 60 finished or silent journeys at scale 1 with starting times spread evenly over the period from 45 to 8 days ago: 40 normal, 8 delayed, 8 returns, 4 duplicates. Seeds are 1 to 60, so the history is the same after every reset. References are `DEMO-0001` and so on.
-2. 2 stuck journeys at scale 1, started 6 and 9 days ago.
+2. 2 stuck journeys at scale 1, started 6 and 9 days ago, and 10 normal journeys that started evenly between 9 and 3 days ago, so the last 7 days always hold deliveries.
 3. These events go through `ingest` with webhooks suppressed, and `created_at` of the shipment is the start of the journey.
 4. One webhook endpoint that points to the test receiver, mode `OK`, both event types. The secret is generated.
 5. Statistics are computed, then the top up below runs.
 
 **Top up**, at start and every minute: while fewer than 6 simulated journeys of the workspace have `ends_at` in the future, add one at scale 60 that started 10 to 50 percent of its length ago, going through the scenarios normal, delayed, return and duplicates in turn. At this scale a journey takes about an hour, so a visitor always finds shipments on the way. New ones that visitors create use the faster default.
 
-**Reset**: the scheduled task `demo-reset` runs every 6 hours, or right after waking if it is overdue. One transaction takes the advisory lock `hashtext('demo-reset')`, deletes the rows of the workspace in this order: `webhook_delivery` (attempts cascade), `webhook_event`, `webhook_endpoint`, `test_receiver_message`, `shipment_insight`, `tracking_event`, `raw_payload`, `shipment`, `status_mapping`, `carrier_account` except the simulator, `simulator_journey`, `api_key`; and sets `demo_reset_at`. The seed follows and is repeatable: it does nothing when the shipments `DEMO-0001` to `DEMO-0062` exist. User, workspace and sessions stay, so visitors remain signed in. Jobs that refer to deleted rows find nothing and end.
+**Reset**: the scheduled task `demo-reset` runs every 6 hours, or right after waking if it is overdue. One transaction takes the advisory lock `hashtext('demo-reset')`, deletes the rows of the workspace in this order: `webhook_delivery` (attempts cascade), `webhook_event`, `webhook_endpoint`, `test_receiver_message`, `shipment_insight`, `tracking_event`, `raw_payload`, `shipment`, `status_mapping`, `carrier_account` except the simulator, `simulator_journey`, `api_key`; and sets `demo_reset_at`. The seed follows and is repeatable: it does nothing when the shipments `DEMO-0001` to `DEMO-0072` exist. User, workspace and sessions stay, so visitors remain signed in. Jobs that refer to deleted rows find nothing and end.
 
 ## 15. Scheduler and queues
 
