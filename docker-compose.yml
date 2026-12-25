@@ -1,0 +1,55 @@
+# Local setup. The secrets below are public and only for this purpose.
+name: track-relay
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: track
+      POSTGRES_PASSWORD: track
+      POSTGRES_DB: track_relay
+    ports:
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U track -d track_relay"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://track:track@db:5432/track_relay
+      JWT_SECRET: ${JWT_SECRET:-for-local-development-only-not-a-secret}
+      # 32 bytes in base64, here a readable text
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-Zm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHktbm8ta2U=}
+      PUBLIC_API_URL: http://localhost:8082
+      PUBLIC_WEB_URL: http://localhost:5182
+      DEMO_MODE: "true"
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    ports:
+      - "127.0.0.1:8082:8082"
+    mem_limit: 512m
+    init: true
+
+  web:
+    build:
+      context: frontend
+      args:
+        VITE_API_URL: http://localhost:8082
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:5182:8080"
+    mem_limit: 64m
+
+volumes:
+  db-data:

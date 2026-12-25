@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+.git
+frontend
+backend/src/generated
+backend/test
+backend/src/**/*.spec.ts
