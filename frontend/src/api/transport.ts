@@ -1,7 +1,11 @@
 import { ApiError } from './errors';
 import { ServerStatus, SLOW_FIRST_ANSWER_MS } from './serverStatus';
 
-export const API_ORIGIN = import.meta.env.VITE_API_URL.replace(/\/+$/, '');
+// The same default as the content security policy in vite.config.ts.
+export const API_ORIGIN = (import.meta.env.VITE_API_URL ?? 'http://localhost:8082').replace(
+  /\/+$/,
+  '',
+);
 export const API_BASE = `${API_ORIGIN}/api/v1`;
 
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
