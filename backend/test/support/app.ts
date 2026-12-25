@@ -131,7 +131,7 @@ export class TestApp {
     const { status, headers } = response;
     const body: unknown = status === 204 ? undefined : response.body;
     expect(contractErrors(method, target.split('?')[0]!, status, body)).toEqual([]);
-    return { status, body, headers: headers as Record<string, string> };
+    return { status, body, headers };
   }
 
   async signup(): Promise<Workspace> {
