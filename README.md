@@ -136,7 +136,7 @@ curl -X POST http://localhost:8082/api/v1/shipments \
 
 | Suite | Tests |
 |---|---|
-| Backend unit | 224 |
+| Backend unit | 225 |
 | Backend integration, on a real PostgreSQL | 135 |
 | Dashboard | 84 |
 | Browser, whole application | 4 |

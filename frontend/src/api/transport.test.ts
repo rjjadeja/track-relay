@@ -110,7 +110,7 @@ describe('AC-27.4 waking state', () => {
     expect(serverStatus.get().state).toBe('ready');
   });
 
-  it('asks every 3 seconds and gives up after 2 minutes', async () => {
+  it('asks every 3 seconds and gives up after 5 minutes', async () => {
     vi.useFakeTimers();
     const probe = vi.fn(() => Promise.resolve(false));
     const status = new ServerStatus(probe);
@@ -119,7 +119,9 @@ describe('AC-27.4 waking state', () => {
     await vi.advanceTimersByTimeAsync(9_000);
     expect(probe).toHaveBeenCalledTimes(4);
     const settled = status.settled();
-    await vi.advanceTimersByTimeAsync(112_000);
+    await vi.advanceTimersByTimeAsync(250_000);
+    expect(status.get().state).toBe('waking');
+    await vi.advanceTimersByTimeAsync(42_000);
     expect(status.get().state).toBe('unreachable');
     await expect(settled).resolves.toBe(false);
   });

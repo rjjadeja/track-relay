@@ -45,7 +45,12 @@ export class SafeHttpClient {
       return { error: 'BLOCKED_ADDRESS' };
     }
     try {
-      return await this.send(url, headers, body, trusted ? undefined : this.checkedLookup());
+      return await this.send(
+        this.policy.addressOf(url),
+        headers,
+        body,
+        trusted ? undefined : this.checkedLookup(),
+      );
     } catch (error) {
       return { error: classify(error) };
     }

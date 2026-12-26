@@ -8,14 +8,17 @@ function useElapsed(since: number | null): number {
   return since === null ? 0 : Math.max(0, Math.floor((now - since) / 1000));
 }
 
+const USUAL_SECONDS = 90;
+
 function Waking({ since }: { since: number | null }) {
   const elapsed = useElapsed(since);
   return (
     <>
       <h1>Waking the server, this can take about a minute</h1>
       <p>
-        It goes to sleep when nobody has used it for a while. This page continues by itself as soon
-        as it answers.
+        {elapsed < USUAL_SECONDS
+          ? 'It goes to sleep when nobody has used it for a while. This page continues by itself as soon as it answers.'
+          : 'It takes longer than usual today. Please leave this page open, it continues by itself.'}
       </p>
       <p className="elapsed" aria-hidden="true">
         {elapsed} s
@@ -60,7 +63,7 @@ export function ServerGate({ children }: { children: ReactNode }) {
           ) : (
             <>
               <h1>The server does not answer</h1>
-              <p>It did not wake up within two minutes. It may be under maintenance.</p>
+              <p>It did not wake up within five minutes. It may be under maintenance.</p>
               <Button
                 look="primary"
                 onClick={() => {

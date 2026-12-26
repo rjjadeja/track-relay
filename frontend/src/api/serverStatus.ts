@@ -7,7 +7,8 @@ export type ServerState = 'unknown' | 'ready' | 'waking' | 'unreachable';
 export const SLOW_FIRST_ANSWER_MS = 3_000;
 const HEALTH_INTERVAL_MS = 3_000;
 const HEALTH_TIMEOUT_MS = 10_000;
-const GIVE_UP_AFTER_MS = 120_000;
+/** Most starts take about a minute. Now and then the host needs several tries. */
+const GIVE_UP_AFTER_MS = 300_000;
 
 export interface ServerSnapshot {
   state: ServerState;
