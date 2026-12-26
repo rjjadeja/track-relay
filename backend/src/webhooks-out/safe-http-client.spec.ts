@@ -70,6 +70,17 @@ describe('outbound webhook client', () => {
     expect((await post('/large')).responseCode).toBe(200);
   });
 
+  it('hands messages for the test receiver to this server directly', async () => {
+    const port = new URL(origin).port;
+    const config = testConfig({ PUBLIC_API_URL: 'https://api.example.com', PORT: port });
+    const own = new SafeHttpClient(new WebhookUrlPolicy(config, dns), dns);
+    await own.post('https://api.example.com/api/v1/test-receiver/token', {}, '{}');
+    expect(requests.at(-1)?.url).toBe('/api/v1/test-receiver/token');
+    const count = requests.length;
+    await own.post('https://api.example.com/api/v1/users', {}, '{}');
+    expect(requests).toHaveLength(count);
+  });
+
   it('AC-17.3 does not contact a name that now resolves to a private address', async () => {
     dns.records.set('moved.example.com', ['8.8.8.8', '127.0.0.1']);
     const send = (url: string) => client.post(url, {}, '{}');

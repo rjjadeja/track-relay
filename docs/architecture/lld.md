@@ -723,7 +723,7 @@ Two exceptions, both from the configuration and never from a tenant:
 
 ### 10.5 Test receiver
 
-Each workspace has a URL `{PUBLIC_API_URL}/api/v1/test-receiver/{token}`. It is called over HTTP like any endpoint. It checks the signature against the secrets of the endpoints of the workspace that point to it, stores the message with the result, and answers as the mode says. The newest 50 messages are kept. An unknown token gives 404.
+Each workspace has a URL `{PUBLIC_API_URL}/api/v1/test-receiver/{token}`. It is called over HTTP like any endpoint, but on the loopback address: over the public address these messages would count as visits and keep a sleeping host awake for ever. It checks the signature against the secrets of the endpoints of the workspace that point to it, stores the message with the result, and answers as the mode says. The newest 50 messages are kept. An unknown token gives 404.
 
 ## 11. Insights
 
@@ -1007,7 +1007,7 @@ Logs are JSON lines with time, level, request id, tenant id, route, status and d
 | S14 | Simulator | `/simulator` | `listScenarios`, `createSimulatedShipments` |
 | S15 | Public tracking page | `/t/:publicId` | `trackPublic`, no sign in |
 
-1. If the first request takes longer than 3 seconds, or the answer is a 502, 503 or not JSON, the page shows "Waking the server, this can take about a minute" and asks `/health` every 3 seconds for up to 2 minutes.
+1. If the first request takes longer than 3 seconds, or the answer is a 502, 503 or not JSON, the page shows "Waking the server, this can take about a minute" and asks `/health` every 3 seconds for up to 5 minutes.
 2. S02, S03, S04 and S09 refresh every 5 seconds while a shown shipment is active and simulated or a delivery is unfinished, otherwise every 30 seconds. S15 refreshes every 15 seconds. Hidden tabs do not refresh.
 3. A 401 `token-expired` triggers one refresh shared by all waiting requests, then each is sent once more.
 4. Every list has a loading, an empty and an error state. The error state shows `detail` and `requestId`.

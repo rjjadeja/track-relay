@@ -27,9 +27,22 @@ export class WebhookUrlPolicy {
   /** Exceptions that come from the configuration and never from a tenant. */
   isTrusted(url: URL): boolean {
     return (
-      url.href.startsWith(`${this.config.publicApiUrl}/api/v1/test-receiver/`) ||
+      this.isTestReceiver(url) ||
       this.config.webhookAllowedHosts.includes(`${url.hostname}:${url.port || defaultPort(url)}`)
     );
+  }
+
+  /**
+   * The test receiver is part of this server, so its messages do not leave the machine. Over the
+   * public address they would count as visits, and a host that sleeps when idle never would.
+   */
+  addressOf(url: URL): URL {
+    if (!this.isTestReceiver(url)) return url;
+    return new URL(url.pathname + url.search, `http://127.0.0.1:${this.config.port}`);
+  }
+
+  private isTestReceiver(url: URL): boolean {
+    return url.href.startsWith(`${this.config.publicApiUrl}/api/v1/test-receiver/`);
   }
 
   /** Checks a URL before it is saved and returns its normal form. */
